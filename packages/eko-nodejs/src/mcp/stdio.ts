@@ -1,3 +1,9 @@
+/**
+ * @file This file implements a simple stdio client for the Model Context Protocol (MCP).
+ * @author Jules
+ * @see {@link https://mcpservers.org/ | MCP Servers}
+ */
+
 import { Log, uuidv4 } from "@eko-ai/eko";
 import {
   IMcpClient,
@@ -12,6 +18,11 @@ import {
   ChildProcessWithoutNullStreams,
 } from "child_process";
 
+/**
+ * A simple stdio client for the Model Context Protocol (MCP).
+ * This class communicates with an MCP server by spawning a child process
+ * and using its standard input/output streams.
+ */
 export class SimpleStdioMcpClient implements IMcpClient {
   private command: string;
   private args?: string[];
@@ -19,6 +30,12 @@ export class SimpleStdioMcpClient implements IMcpClient {
   private process: ChildProcessWithoutNullStreams | null = null;
   private requestMap: Map<string, (messageData: any) => void>;
 
+  /**
+   * Creates an instance of SimpleStdioMcpClient.
+   * @param command The command to execute to start the MCP server.
+   * @param args The arguments to pass to the command.
+   * @param options The options for spawning the child process.
+   */
   constructor(
     command: string,
     args?: string[],
@@ -32,6 +49,10 @@ export class SimpleStdioMcpClient implements IMcpClient {
     this.requestMap = new Map();
   }
 
+  /**
+   * Connects to the MCP server by spawning the child process.
+   * @param signal An optional AbortSignal to cancel the operation.
+   */
   async connect(signal?: AbortSignal): Promise<void> {
     if (this.process) {
       try {
@@ -59,6 +80,13 @@ export class SimpleStdioMcpClient implements IMcpClient {
     Log.info("MCP Client, connection successful:", this.command, this.args);
   }
 
+  /**
+   * Sends a JSON-RPC message to the MCP server through the child process's stdin.
+   * @param method The name of the MCP method to call.
+   * @param params The parameters for the method.
+   * @param signal An optional AbortSignal to cancel the request.
+   * @returns A promise that resolves to the response from the server.
+   */
   async sendMessage(
     method: string,
     params: Record<string, any> = {},
@@ -99,6 +127,12 @@ export class SimpleStdioMcpClient implements IMcpClient {
     }
   }
 
+  /**
+   * Retrieves the list of available tools from the server.
+   * @param param The parameters for the 'tools/list' request.
+   * @param signal An optional AbortSignal to cancel the request.
+   * @returns A promise that resolves to the list of tools.
+   */
   async listTools(
     param: McpListToolParam,
     signal?: AbortSignal
@@ -117,6 +151,12 @@ export class SimpleStdioMcpClient implements IMcpClient {
     return message.result.tools || [];
   }
 
+  /**
+   * Calls a specific tool on the server.
+   * @param param The parameters for the 'tools/call' request.
+   * @param signal An optional AbortSignal to cancel the request.
+   * @returns A promise that resolves to the result of the tool call.
+   */
   async callTool(
     param: McpCallToolParam,
     signal?: AbortSignal
@@ -135,12 +175,19 @@ export class SimpleStdioMcpClient implements IMcpClient {
     return message.result;
   }
 
+  /**
+   * Checks if the client is connected to the server.
+   * @returns True if the client is connected, false otherwise.
+   */
   isConnected(): boolean {
     return (
       this.process != null && !this.process.killed && !this.process.exitCode
     );
   }
 
+  /**
+   * Closes the connection to the server by killing the child process.
+   */
   async close(): Promise<void> {
     this.process && this.process.kill();
   }

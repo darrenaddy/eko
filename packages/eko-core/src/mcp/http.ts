@@ -1,3 +1,9 @@
+/**
+ * @file This file implements a simple HTTP client for the Model Context Protocol (MCP).
+ * @author Jules
+ * @see {@link https://mcpservers.org/ | MCP Servers}
+ */
+
 import Log from "../common/log";
 import { uuidv4 } from "../common/utils";
 import {
@@ -8,6 +14,9 @@ import {
   McpListToolResult,
 } from "../types";
 
+/**
+ * Represents the data structure of a Server-Sent Event (SSE).
+ */
 type SseEventData = {
   id?: string;
   event?: string;
@@ -15,6 +24,11 @@ type SseEventData = {
   [key: string]: unknown;
 };
 
+/**
+ * A simple HTTP client for the Model Context Protocol (MCP).
+ * This class handles the communication with an MCP server over HTTP,
+ * including sending requests and handling responses (both JSON and SSE).
+ */
 export class SimpleHttpMcpClient implements IMcpClient {
   private httpUrl: string;
   private clientName: string;
@@ -23,6 +37,12 @@ export class SimpleHttpMcpClient implements IMcpClient {
   private connected: boolean = false;
   private mcpSessionId?: string | null; // Mcp-Session-Id
 
+  /**
+   * Creates an instance of SimpleHttpMcpClient.
+   * @param httpUrl The URL of the MCP server.
+   * @param clientName The name of the client, sent to the server during initialization.
+   * @param headers Additional headers to include in the requests.
+   */
   constructor(
     httpUrl: string,
     clientName: string = "EkoMcpClient",
@@ -33,6 +53,10 @@ export class SimpleHttpMcpClient implements IMcpClient {
     this.headers = headers;
   }
 
+  /**
+   * Connects to the MCP server by sending an 'initialize' request.
+   * @param signal An optional AbortSignal to cancel the request.
+   */
   async connect(signal?: AbortSignal): Promise<void> {
     Log.info("MCP Client, connecting...", this.httpUrl);
     await this.request("initialize", {
@@ -54,6 +78,12 @@ export class SimpleHttpMcpClient implements IMcpClient {
     this.connected = true;
   }
 
+  /**
+   * Retrieves the list of available tools from the server.
+   * @param param The parameters for the 'tools/list' request.
+   * @param signal An optional AbortSignal to cancel the request.
+   * @returns A promise that resolves to the list of tools.
+   */
   async listTools(param: McpListToolParam, signal?: AbortSignal): Promise<McpListToolResult> {
     const message = await this.request("tools/list", {
       ...param,
@@ -65,6 +95,12 @@ export class SimpleHttpMcpClient implements IMcpClient {
     return message.result.tools || [];
   }
 
+  /**
+   * Calls a specific tool on the server.
+   * @param param The parameters for the 'tools/call' request.
+   * @param signal An optional AbortSignal to cancel the request.
+   * @returns A promise that resolves to the result of the tool call.
+   */
   async callTool(param: McpCallToolParam, signal?: AbortSignal): Promise<ToolResult> {
     const message = await this.request("tools/call", {
       ...param,
@@ -76,10 +112,17 @@ export class SimpleHttpMcpClient implements IMcpClient {
     return message.result;
   }
 
+  /**
+   * Checks if the client is connected to the server.
+   * @returns True if the client is connected, false otherwise.
+   */
   isConnected(): boolean {
     return this.connected;
   }
 
+  /**
+   * Closes the connection to the server.
+   */
   async close(): Promise<void> {
     this.connected = false;
     if (this.mcpSessionId) {
@@ -90,6 +133,13 @@ export class SimpleHttpMcpClient implements IMcpClient {
     }
   }
 
+  /**
+   * Sends a JSON-RPC request to the MCP server.
+   * @param method The name of the MCP method to call.
+   * @param params The parameters for the method.
+   * @param signal An optional AbortSignal to cancel the request.
+   * @returns A promise that resolves to the response from the server.
+   */
   async request(method: string, params: Record<string, any>, signal?: AbortSignal): Promise<any> {
     try {
       const id = uuidv4();
@@ -124,7 +174,7 @@ export class SimpleHttpMcpClient implements IMcpClient {
         response.headers.get("content-type") ||
         "application/json";
       if (contentType?.includes("text/event-stream")) {
-        // SSE
+        // Handle Server-Sent Events (SSE)
         const reader =
           response.body?.getReader() as ReadableStreamDefaultReader;
         let str = "";
@@ -154,7 +204,7 @@ export class SimpleHttpMcpClient implements IMcpClient {
         }
         return message;
       } else {
-        // JSON
+        // Handle standard JSON response
         const message = await response.json();
         return message;
       }
@@ -166,6 +216,11 @@ export class SimpleHttpMcpClient implements IMcpClient {
     }
   }
 
+  /**
+   * Parses a single SSE chunk.
+   * @param chunk The SSE chunk to parse.
+   * @returns An object containing the parsed SSE data.
+   */
   parseChunk(chunk: string): SseEventData {
     const lines = chunk.split("\n");
     const chunk_obj: SseEventData = {};
